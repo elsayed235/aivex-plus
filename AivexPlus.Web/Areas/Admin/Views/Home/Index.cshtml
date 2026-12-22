@@ -1,0 +1,13 @@
+@model Overview
+@{ ViewData["Title"] = L("Overview", "نظرة عامة"); }
+<div class="stats">
+  <a class="card" href="/admin/requests?status=New"><b>@Model.New</b><span>@L("New requests", "طلبات جديدة")</span></a>
+  <a class="card" href="/admin/requests?status=InProgress"><b>@Model.InProgress</b><span>@L("In progress", "قيد المتابعة")</span></a>
+  <a class="card" href="/admin/requests?status=Done"><b>@Model.Done</b><span>@L("Done", "منتهية")</span></a>
+</div>
+<div class="two">
+  <section class="card"><h2>@L("Latest quote requests", "أحدث طلبات الأسعار")</h2><partial name="_Quotes" model="Model.Latest" /></section>
+  @if (Model.Missing.Count > 0) {
+  <section class="card"><h2>@L("Finish setting up", "أكمل التجهيز")</h2><ul class="todo">@foreach (var m in Model.Missing) {<li><a href="@m.Url">@L(m.En, m.Ar)</a></li>}</ul></section>
+  }
+</div>

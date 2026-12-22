@@ -1,0 +1,2 @@
+@model QuoteStatus
+<span class="st @Model.ToString().ToLower()">@(Model switch { QuoteStatus.New => L("New", "جديد"), QuoteStatus.InProgress => L("In progress", "قيد المتابعة"), _ => L("Done", "منتهي") })</span>

@@ -1,0 +1,156 @@
+@model SiteContent
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    Layout = null;
+    var c = Model;
+    var ar = (bool)ViewData["Ar"]!;
+    var lang = ar ? "ar" : "en";
+    var preview = Context.Request.Query.ContainsKey("preview") && User.Identity?.IsAuthenticated == true;
+    var root = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var services = c.List("services");
+    var goods = c.List("goods");
+    var steps = c.List("steps");
+    var values = c.List("values");
+    var facts = c.List("facts");
+    var regions = c.List("regions").Where(r => c.List("ports", r.Id).Count > 0).ToList();
+    var showQuote = c.Shows("quote");
+    var nav = new[] { "services", "goods", "reach", "steps", "about" }.Where(c.Shows).ToList();
+    var spans = Spans(services.Count);
+    var name = c.S("brand.name");
+    string? Link(string key) => Uri.TryCreate(c.S(key), UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.ToString() : null;
+    var digits = new string(c.S("contact.whatsapp").Where(char.IsAsciiDigit).ToArray());
+    var socials = new[] { ("social.linkedin", "LinkedIn"), ("social.instagram", "Instagram"), ("social.facebook", "Facebook"), ("social.x", "X") }
+        .Select(s => (Url: Link(s.Item1), Name: s.Item2)).Where(s => s.Url is not null).ToList();
+    var address = c.T("footer.addressValue");
+    var hasContact = c.S("contact.phone") != "" || digits != "" || c.S("contact.email") != "" || !address.IsEmpty || socials.Count > 0;
+
+    // Pairs are [Arabic, English], the order site.js reads them in.
+    static string[] Pair(Loc l) => [l.For(true), l.For(false)];
+    var data = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        lang,
+        name,
+        logo = c.S("brand.logo"),
+        home = new { name = Pair(c.T("reach.home")), at = new[] { c.Num("reach.lat"), c.Num("reach.lon") } },
+        regions = regions.Select(r => new { name = Pair(r.Title), lat = r.Lat, lon = r.Lon, ports = c.List("ports", r.Id).Select(p => new { name = Pair(p.Title), lat = p.Lat, lon = p.Lon }) }),
+        services = services.Select(s => new { title = Pair(s.Title), text = Pair(s.Text), image = s.Image, bullets = s.Bullets().Select(Pair) }),
+        text = new[] { "quote.errGoods", "quote.errName", "quote.errEmail", "quote.errSend", "quote.errLimit", "quote.send", "quote.sending", "tag.from", "tag.to", "tag.goods", "tag.name" }.ToDictionary(k => k, k => Pair(c.T(k))),
+    }, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All) });
+}
+@functions {
+    /// Card widths out of 6 columns, chosen so every row is full whatever the number of services.
+    static int[] Spans(int n)
+    {
+        int[] tail = (n % 6) switch { 1 => [6], 2 => [3, 3], 3 => [3, 3, 6], 4 => [4, 2, 2, 4], 5 => [4, 2, 2, 4, 6], _ => [] };
+        return [.. Enumerable.Repeat(new[] { 4, 2, 2, 4, 3, 3 }, n / 6).SelectMany(x => x), .. tail];
+    }
+}
+<!DOCTYPE html>
+<html lang="@lang" dir="@(ar ? "rtl" : "ltr")" @(preview ? "data-preview" : "")>
+<head>
+<meta charset="utf-8">
+<title loc-key="seo.title"></title>
+<meta name="description" content="@c.T("seo.description").For(ar)">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+@if (!c.On("seo.index") || preview) { <meta name="robots" content="noindex"> }
+<link rel="canonical" href="@root/@lang">
+<link rel="alternate" hreflang="en" href="@root/en"><link rel="alternate" hreflang="ar" href="@root/ar"><link rel="alternate" hreflang="x-default" href="@root/">
+<meta property="og:type" content="website"><meta property="og:url" content="@root/@lang"><meta property="og:title" content="@c.T("seo.title").For(ar)"><meta property="og:description" content="@c.T("seo.description").For(ar)">
+@if (c.S("seo.image") != "") { <meta property="og:image" content="@root@c.S("seo.image")"> }
+@if (c.S("brand.icon") != "") { <link rel="icon" href="@c.S("brand.icon")"> } else { <link rel="icon" href="/img/icon.svg" type="image/svg+xml"> }
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@@400;500;600&display=swap">
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+<style id="brand">@Html.Raw(c.BrandCss())</style>
+<script>{const R=document.documentElement,D='@c.S("site.theme")',dark=matchMedia('(prefers-color-scheme:dark)'),pick=()=>{let m;try{m=localStorage.getItem('aivex-mode')}catch{}R.dataset.mode=m||(D==='auto'?(dark.matches?'dark':'light'):D)};pick();dark.addEventListener('change',pick)}</script>
+</head>
+<body>
+
+<header class="top" id="hd"><div class="bar">
+<partial name="_Logo" view-data='@(new ViewDataDictionary(ViewData) { ["Fill"] = "var(--petrol)" })' />
+<nav id="nav"><i id="pill" aria-hidden="true"></i>@foreach (var n in nav) {<a href="#@n" loc-key="nav.@n"></a>}</nav><div class="tools">
+<button class="ic" id="lang" aria-label="@(ar ? "English" : "العربية")">@(ar ? "EN" : "عربي")</button>
+<button class="ic" id="theme" aria-label="@(ar ? "تبديل الوضع الليلي" : "Switch dark mode")" data-al="Switch dark mode" data-aa="تبديل الوضع الليلي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><mask id="mk"><rect width="24" height="24" fill="#fff"/><circle class="bite" cx="26" cy="3" r="8" fill="#000"/></mask><circle class="core" cx="12" cy="12" r="4.6" fill="currentColor" stroke="none" mask="url(#mk)"/><path class="rays" d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg></button>
+@if (nav.Count > 0) {
+<button class="ic" id="burger" aria-label="@(ar ? "القائمة" : "Menu")" data-al="Menu" data-aa="القائمة" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></svg></button>
+}</div>
+</div></header>
+
+<main>
+<section id="top"><img src="@c.S("hero.day")" data-s="hero.day" alt="" fetchpriority="high"><img class="dusk" src="@c.S("hero.dusk")" data-s="hero.dusk" alt="">
+<div class="say"><h1 loc-key="hero.title"></h1>
+<p loc-key="hero.text"></p>
+<div>@if (showQuote) {<a class="btn" href="#quote" loc-key="hero.primary"></a>}@if (c.Shows("services")) {<a class="btn alt" href="#services" loc-key="hero.secondary"></a>}</div></div></section>
+
+@if (c.Shows("services")) {
+<section class="band" id="services"><h2 loc-key="services.title"></h2><p class="lead" loc-key="services.lead"></p><div class="bento" id="bento">
+@for (var i = 0; i < services.Count; i++) {
+<button class="sv" data-i="@i" style="--span:@spans[i];--tspan:@(spans[i] is 4 or 6 ? 2 : 1)">@if (services[i].Image != "") {<img src="@services[i].Image" alt="" loading="lazy">}<h3 loc="services[i].Title"></h3><span loc="services[i].Text"></span><i aria-hidden="true"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.6"><path d="M10 2v16M2 10h16"/></svg></i></button>
+}
+</div></section>
+<dialog id="dlg" aria-labelledby="dt"><img id="di" alt=""><h3 id="dt"></h3><p id="dp"></p><ul id="dl"></ul><div>@if (showQuote) {<button class="btn" id="dq" loc-key="services.request"></button>}<button class="btn alt" id="dx" loc-key="services.close"></button></div></dialog>
+}
+
+@if (c.Shows("goods")) {
+var copies = (int)Math.Ceiling(8.0 / goods.Count) * 2; // enough boxes for the train to loop without a gap
+<section class="band" id="goods"><h2 loc-key="goods.title"></h2><p class="lead" loc-key="goods.lead"></p><div class="rail"><ul id="train">
+@for (var n = 0; n < copies; n++) { foreach (var g in goods) {
+<li aria-hidden="@(n > 0 ? "true" : null)"><div class="bx" style="--b:@g.Color"><b loc="g.Title"></b><span loc="g.Text"></span></div></li>
+} }
+</ul></div></section>
+}
+
+@if (c.Shows("reach")) {
+<section class="band" id="reach"><div class="gl"><div><h2 loc-key="reach.title"></h2><p class="lead" loc-key="reach.lead"></p><div class="chips" id="chips"></div><ul class="pt" id="ports"></ul><p class="note" loc-key="reach.note"></p></div><canvas id="globe" role="img" aria-label="@(ar ? "كرة أرضية عليها خطوط التجارة من دبي" : "Globe with trade routes from Dubai")" data-al="Globe with trade routes from Dubai" data-aa="كرة أرضية عليها خطوط التجارة من دبي"></canvas></div></section>
+}
+
+@if (c.Shows("steps")) {
+<section class="band" id="steps"><div class="flow"><div><h2 loc-key="steps.title"></h2><p class="lead" loc-key="steps.lead"></p>@if (c.S("steps.photo") != "") {<img src="@c.S("steps.photo")" data-s="steps.photo" alt="@c.T("steps.alt").For(ar)" loading="lazy">}</div><div class="crane" id="crane"><div class="hook" aria-hidden="true" data-name="@c.S("brand.short")"></div><ol id="ol">
+@foreach (var s in steps) {<li><h3 loc="s.Title"></h3><p loc="s.Text"></p></li>}
+</ol></div></div></section>
+}
+
+@if (c.Shows("about")) {
+<section class="band" id="about"><div class="co"><div><h2 loc-key="about.title"></h2><p class="lead" loc-key="about.lead"></p><div class="ph">@if (c.S("about.photo") != "") {<img src="@c.S("about.photo")" data-s="about.photo" alt="@c.T("about.alt").For(ar)" loading="lazy">}<p class="since" loc-key="about.since"></p><p class="yr" loc-key="about.year"></p></div></div>
+@if (facts.Count > 0) {<div class="bol"><h3 loc-key="about.facts"></h3><dl id="facts">@foreach (var f in facts) {<div><dt loc="f.Title"></dt><dd loc="f.Text"></dd></div>}</dl></div>}</div>
+@if (values.Count > 0) {<div class="vals">@foreach (var v in values) {<div><h3 loc="v.Title"></h3><p loc="v.Text"></p></div>}</div>}
+</section>
+}
+
+@if (showQuote) {
+<section class="band" id="quote"><h2 loc-key="quote.title"></h2><p class="lead" loc-key="quote.lead"></p><div class="qt"><div><form id="form" method="post" action="/quote" novalidate>
+<input type="hidden" name="__RequestVerificationToken" value="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+<div class="hp" aria-hidden="true"><label>Website<input type="text" name="Website" tabindex="-1" autocomplete="off"></label></div>
+@if (services.Count > 0) {
+<fieldset class="f"><legend loc-key="quote.service"></legend><div class="pick" id="pick">@for (var i = 0; i < services.Count; i++) {<label><input type="radio" name="Service" id="s@(i)" value="@services[i].Id" data-i="@i" checked="@(i == 0)"><span loc="services[i].Title"></span></label>}</div></fieldset>
+}
+<div class="f"><label for="q-goods" loc-key="quote.goods"></label><input type="text" id="q-goods" name="Goods" maxlength="200" aria-describedby="err"></div>
+<div><label for="q-from" loc-key="quote.from"></label><input type="text" id="q-from" name="From" maxlength="120"></div><div><label for="q-to" loc-key="quote.to"></label><input type="text" id="q-to" name="To" maxlength="120"></div>
+<div><label for="q-name" loc-key="quote.name"></label><input type="text" id="q-name" name="Name" maxlength="120" autocomplete="name" aria-describedby="err"></div><div><label for="q-mail" loc-key="quote.email"></label><input type="email" id="q-mail" name="Email" maxlength="200" dir="ltr" autocomplete="email" aria-describedby="err"></div>
+<div class="f"><label for="q-note" loc-key="quote.details"></label><textarea id="q-note" name="Details" maxlength="4000"></textarea></div>
+<div class="f"><p class="err" id="err" role="alert"></p><button class="btn" id="send" loc-key="quote.send"></button></div></form>
+<div id="done" hidden tabindex="-1"><h3 loc-key="quote.doneTitle"></h3><p loc-key="quote.doneText"></p><button class="btn" id="again" loc-key="quote.again"></button></div></div>
+<div class="tag" aria-hidden="true"><header><b dir="ltr" data-s="brand.name">@name</b><span id="t-s"></span></header><div class="rt"><div><small loc-key="quote.from"></small><b id="t-from"></b></div><svg viewBox="0 0 34 20" fill="none" stroke="#d2341d" stroke-width="3"><path d="M0 10h30M22 2l9 8-9 8"/></svg><div><small loc-key="quote.to"></small><b id="t-to"></b></div></div><dl><div><dt loc-key="quote.goods"></dt><dd id="t-goods"></dd></div><div><dt loc-key="tag.by"></dt><dd id="t-name"></dd></div></dl><div class="code"></div></div></div></section>
+}
+
+@if (c.On("show.port")) {
+<section id="dusk"><svg id="port" viewBox="0 0 1600 640" preserveAspectRatio="xMidYMax slice" role="img" aria-label="@(ar ? "سفينة حاويات في ميناء دبي" : "Container ship loading in Dubai")" data-al="Container ship loading in Dubai" data-aa="سفينة حاويات في ميناء دبي"></svg></section>
+}
+</main>
+
+<footer class="band" id="foot"><div class="ft"><div><partial name="_Logo" view-data='@(new ViewDataDictionary(ViewData) { ["Fill"] = "#1c7f8c" })' /><p loc-key="footer.text"></p></div>
+@if (nav.Count > 0) {<div><h3 loc-key="footer.pages"></h3><ul>@foreach (var n in nav) {<li><a href="#@n" loc-key="nav.@n"></a></li>}</ul></div>}
+@if (hasContact) {
+<div><h3 loc-key="footer.contact"></h3><dl>
+@if (c.S("contact.phone") != "") {<div><dt loc-key="footer.phone"></dt><dd><a dir="ltr" href="tel:@c.S("contact.phone").Replace(" ", "")">@c.S("contact.phone")</a></dd></div>}
+@if (digits != "") {<div><dt loc-key="footer.whatsapp"></dt><dd><a dir="ltr" href="https://wa.me/@digits" target="_blank" rel="noopener">@c.S("contact.whatsapp")</a></dd></div>}
+@if (c.S("contact.email") != "") {<div><dt loc-key="footer.email"></dt><dd><a dir="ltr" href="mailto:@c.S("contact.email")">@c.S("contact.email")</a></dd></div>}
+@if (!address.IsEmpty) {<div><dt loc-key="footer.address"></dt><dd>@if (Link("contact.map") is { } map) {<a href="@map" target="_blank" rel="noopener" loc-key="footer.addressValue"></a>} else {<span loc-key="footer.addressValue"></span>}</dd></div>}
+</dl>@if (socials.Count > 0) {<ul class="soc">@foreach (var s in socials) {<li><a href="@s.Url" target="_blank" rel="noopener">@s.Name</a></li>}</ul>}</div>
+}</div>
+<p class="end" loc-key="footer.end"></p>
+@if (c.On("show.word")) {<partial name="_Wordmark" model="name" />}</footer>
+
+<script type="application/json" id="data">@Html.Raw(data)</script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+</body></html>

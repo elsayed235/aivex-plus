@@ -1,0 +1,45 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@{
+    var path = Context.Request.Path.Value ?? "";
+    var here = path + Context.Request.QueryString;
+    string? On(string url) => path == url || (url != "/admin" && path.StartsWith(url)) || url == (string?)ViewData["Nav"] ? "page" : null;
+    var newCount = await Component.InvokeAsync("NewQuotes");
+    var count = ((Microsoft.AspNetCore.Html.IHtmlContent)newCount) is var h && h is not null ? Text(h) : "0";
+    static string Text(Microsoft.AspNetCore.Html.IHtmlContent c) { using var w = new StringWriter(); c.WriteTo(w, System.Text.Encodings.Web.HtmlEncoder.Default); return w.ToString(); }
+}
+<!DOCTYPE html>
+<html lang="@L("en", "ar")" dir="@L("ltr", "rtl")">
+<head><partial name="_Head" /></head>
+<body class="app">
+<aside id="side">
+  <a class="brand" href="/admin"><img src="/img/icon.svg" alt="" width="34" height="34"><b>AIVEX PLUS</b></a>
+  <nav>
+    <a href="/admin" aria-current="@On("/admin")"><partial name="_Icon" model="@("home")" />@L("Overview", "نظرة عامة")</a>
+    <a href="/admin/requests" aria-current="@On("/admin/requests")"><partial name="_Icon" model="@("inbox")" />@L("Quote requests", "طلبات الأسعار")@if (count != "0") {<span class="badge">@count</span>}</a>
+    <a href="/admin/media" aria-current="@On("/admin/media")"><partial name="_Icon" model="@("media")" />@L("Images", "الصور")</a>
+    @foreach (var (group, title) in new[] { ("site", L("Website", "الموقع")), ("settings", L("Settings", "الإعدادات")) }) {
+      <h2>@title</h2>
+      @foreach (var s in Catalog.Sections.Where(s => s.Group == group)) {
+        <a href="/admin/content/@s.Key" aria-current="@On("/admin/content/" + s.Key)"><partial name="_Icon" model="s.Key" />@L(s.NameEn, s.NameAr)</a>
+      }
+    }
+    <a href="/admin/users" aria-current="@On("/admin/users")"><partial name="_Icon" model="@("users")" />@L("Admins and password", "المسؤولون وكلمة المرور")</a>
+  </nav>
+</aside>
+<div class="main">
+  <header class="head">
+    <button class="icon" id="menu" type="button" aria-label="@L("Menu", "القائمة")" aria-expanded="false" aria-controls="side"><partial name="_Icon" model="@("menu")" /></button>
+    <h1>@ViewData["Title"]</h1>
+    <a class="b ghost" href="/" target="_blank"><partial name="_Icon" model="@("open")" /><span>@L("Open site", "افتح الموقع")</span></a>
+    <form method="post" asp-antiforgery="true" action="/admin/lang"><input type="hidden" name="back" value="@here"><button class="b ghost" name="to" value="@L("ar", "en")">@L("عربي", "English")</button></form>
+    <button class="icon" id="mode" type="button" aria-label="@L("Switch dark mode", "تبديل الوضع الليلي")"><partial name="_Icon" model="@("theme")" /></button>
+    <form method="post" asp-antiforgery="true" action="/admin/logout"><button class="icon" aria-label="@L("Sign out", "تسجيل الخروج")" title="@L("Sign out", "تسجيل الخروج")"><partial name="_Icon" model="@("out")" /></button></form>
+  </header>
+  <main>@RenderBody()</main>
+</div>
+<div id="toast" role="status" class="@(TempData["ToastError"] is true ? "bad" : "")">@TempData["Toast"]</div>
+<dialog id="lib" aria-labelledby="lib-t"><div class="row"><h2 id="lib-t">@L("Choose an image", "اختر صورة")</h2><button class="b ghost" type="button" data-close>@L("Close", "إغلاق")</button></div>
+<label class="drop"><input type="file" accept="image/*,.ico"><span>@L("Upload an image, or drop it here", "ارفع صورة أو اسحبها هنا")</span></label><p class="error" role="alert"></p><div class="lib"></div></dialog>
+<script type="application/json" id="ui">@Json.Serialize(new { token = Xsrf.GetAndStoreTokens(Context).RequestToken, uploading = L("Uploading…", "جارٍ الرفع…"), failed = L("That did not work. Check your connection and try again.", "لم ينجح ذلك. تأكد من الاتصال وحاول مرة أخرى."), unsaved = L("Unsaved changes", "تغييرات غير محفوظة"), saved = L("Saved.", "تم الحفظ.") })</script>
+<script src="~/js/admin.js" asp-append-version="true"></script>
+</body></html>

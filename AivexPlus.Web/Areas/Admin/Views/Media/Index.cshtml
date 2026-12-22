@@ -1,0 +1,10 @@
+@model List<MediaItem>
+@{ ViewData["Title"] = L("Images", "الصور"); }
+<p class="intro">@L("Upload images here, then choose them in any section. Large photos are made smaller before they upload.", "ارفع الصور هنا ثم اخترها في أي قسم. الصور الكبيرة يتم تصغيرها قبل الرفع.")</p>
+<label class="drop" data-reload><input type="file" accept="image/*,.ico" multiple><span>@L("Upload images, or drop them here", "ارفع صورًا أو اسحبها هنا")</span></label><p class="error" role="alert"></p>
+<ul class="gallery">
+@foreach (var m in Model) {
+<li><img src="@m.Path" alt="" loading="lazy"><div><b title="@m.Name"><bdi>@m.Name</bdi></b><small>@(m.Size / 1024) KB@(m.InUse ? L(", on the site", "، في الموقع") : "")</small></div>
+@if (m.Id is { } id && !m.InUse) {<form method="post" asp-antiforgery="true" action="/admin/media/@id/delete" data-confirm="@L("Delete this image for good?", "حذف هذه الصورة نهائيًا؟")"><button class="b danger">@L("Delete", "حذف")</button></form>}</li>
+}
+</ul>

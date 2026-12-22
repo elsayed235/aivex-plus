@@ -1,0 +1,77 @@
+@model SectionForm
+@{
+    var s = Model.Section;
+    ViewData["Title"] = L(s.NameEn, s.NameAr);
+    var texts = Catalog.Texts.Where(t => t.Section == s.Key).ToList();
+    var settings = Catalog.Settings.Where(x => x.Section == s.Key).ToList();
+    var lists = Catalog.Collections.Where(c => c.Section == s.Key && c.Parent is null).ToList();
+    var order = new[] { Kind.Switch, Kind.Image };
+    async Task Setting(SettingDef d)
+    {
+        var name = "s:" + d.Key; var value = Model.Setting(d.Key); var label = L(d.LabelEn, d.LabelAr); var hint = L(d.HintEn, d.HintAr);
+        var id = d.Key.Replace('.', '-'); var error = Model.Errors.GetValueOrDefault(d.Key);
+        var by = error is not null ? id + "-e" : hint != "" ? id + "-h" : null;
+        if (d.Kind == Kind.Switch) {
+        <label class="switch line"><input type="hidden" name="@name" value="0"><input type="checkbox" role="switch" name="@name" value="1" checked="@(value == "1")" aria-describedby="@by"><i></i><span>@label @if (hint != "") {<small id="@id-h">@hint</small>}</span></label>
+        } else {
+        <div class="field">
+          @if (d.Kind == Kind.Image) {<span>@label</span><partial name="_Picker" model="(name, value, label)" />}
+          else {
+          <label for="@id">@label</label>
+          @if (d.Kind == Kind.Choice) {<select id="@id" name="@name">@foreach (var o in d.Options!) { var p = o.Split('|'); <option value="@p[0]" selected="@(p[0] == value)">@L(p[1], p[2])</option> }</select>}
+          else if (d.Kind == Kind.Color) {<div class="color"><input type="color" value="@value" aria-label="@label"><input id="@id" name="@name" value="@value" dir="ltr" maxlength="7" data-var="@d.Css" data-mode="@d.Mode" data-default="@d.Default" aria-describedby="@by"><button class="b ghost" type="button" data-default-color>@L("Original", "الأصلي")</button></div>}
+          else if (d.Kind == Kind.Secret) {<input id="@id" type="password" name="@name" dir="ltr" autocomplete="new-password" aria-describedby="@by" placeholder="@(Model.Content.S(d.Key) != "" ? "••••••••" : "")">}
+          else {<input id="@id" name="@name" value="@value" dir="@(d.Kind == Kind.Text ? "auto" : "ltr")" type="@(d.Kind switch { Kind.Email => "email", Kind.Url => "url", Kind.Phone => "tel", _ => "text" })" inputmode="@(d.Kind == Kind.Number ? "decimal" : null)" maxlength="500" data-setting="@d.Key" aria-describedby="@by" aria-invalid="@(error is null ? null : "true")">}
+          }
+          @if (error is not null) {<p class="error" id="@id-e">@error</p>} else if (hint != "") {<small id="@id-h">@hint</small>}
+        </div>
+        }
+    }
+}
+<p class="intro">@L(s.DescEn, s.DescAr)</p>
+<div class="@(s.Anchor is null ? "" : "edit")">
+<div class="stack">
+<form method="post" asp-antiforgery="true" id="content" class="stack" data-dirty novalidate>
+  @if (Model.Errors.Count > 0) {<p class="error box" role="alert">@L("Nothing was saved yet. Fix the marked fields and save again.", "لم يُحفظ شيء بعد. صحّح الخانات المحددة ثم احفظ.")</p>}
+  @if (s.Key == "colors") {
+    foreach (var (mode, title) in new[] { ("light", L("Light mode", "لايت مود")), ("dark", L("Dark mode", "دارك مود")) }) {
+    <section class="card"><h2>@title</h2><div class="cols">@foreach (var d in settings.Where(x => x.Mode == mode)) { await Setting(d); }</div></section>
+    }
+  } else if (settings.Count > 0) {
+    <section class="card">
+      @foreach (var d in settings.Where(x => x.Key.StartsWith("show."))) { await Setting(d); }
+      @if (settings.Any(x => !x.Key.StartsWith("show."))) {<div class="cols">@foreach (var d in settings.Where(x => !x.Key.StartsWith("show."))) { await Setting(d); }</div>}
+    </section>
+  }
+  @if (texts.Count > 0) {
+  <section class="card"><h2>@L("Texts", "النصوص")</h2>
+    @foreach (var t in texts) {
+      var v = Model.Text(t.Key); var label = L(t.LabelEn, t.LabelAr);
+      <fieldset class="pair"><legend>@label</legend>
+        @foreach (var (lang, dir, value, langName) in new[] { ("en", "ltr", v.En, L("English", "إنجليزي")), ("ar", "rtl", v.Ar, L("Arabic", "عربي")) }) {
+        <label><small>@langName</small>
+          @if (t.Long) {<textarea name="t:@t.Key:@lang" lang="@lang" dir="@dir" rows="3" data-text="@t.Key">@value</textarea>}
+          else {<input name="t:@t.Key:@lang" lang="@lang" dir="@dir" value="@value" data-text="@t.Key">}
+        </label>
+        }
+      </fieldset>
+    }
+  </section>
+  }
+  <div class="save"><button class="b">@L("Save changes", "حفظ التغييرات")</button><span id="dirty" role="status"></span></div>
+</form>
+@foreach (var c in lists) {<partial name="_List" model="(c, Model.Content.All(c.Key), (int?)null)" />}
+<div class="row wrap">
+@if (s.Key == "mail") {<form method="post" asp-antiforgery="true" action="/admin/mail/test"><button class="b ghost">@L("Send a test email", "إرسال إيميل تجريبي")</button></form>}
+<form method="post" asp-antiforgery="true" action="/admin/content/@s.Key/reset" data-confirm="@L("Put back the original texts and settings of this section? Your edits here will be lost.", "إرجاع النصوص والإعدادات الأصلية لهذا القسم؟ ستفقد تعديلاتك هنا.")"><button class="b ghost">@L("Restore original", "إرجاع الأصلي")</button></form>
+</div>
+</div>
+@if (s.Anchor is not null) {
+<aside class="prev" id="prev" data-anchor="@s.Anchor">
+  <div class="row"><div class="seg" data-seg="lang"><button type="button" aria-pressed="@(Ar ? "false" : "true")" value="en">EN</button><button type="button" aria-pressed="@(Ar ? "true" : "false")" value="ar">عربي</button></div>
+  <div class="seg" data-seg="mode"><button type="button" aria-pressed="true" value="light">@L("Light", "لايت")</button><button type="button" aria-pressed="false" value="dark">@L("Dark", "دارك")</button></div>
+  <div class="seg" data-seg="width"><button type="button" aria-pressed="true" value="1280">@L("Desktop", "كمبيوتر")</button><button type="button" aria-pressed="false" value="390">@L("Phone", "موبايل")</button></div></div>
+  <div class="frame"><iframe src="/@L("en", "ar")?preview=1" title="@L("Site preview", "معاينة الموقع")"></iframe></div>
+</aside>
+}
+</div>

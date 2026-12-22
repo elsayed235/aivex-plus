@@ -1,0 +1,20 @@
+@model (CollectionDef Def, IEnumerable<ContentItem> Items, int? Parent)
+@{ var d = Model.Def; }
+<section class="card" id="list-@d.Key">
+  <div class="row"><h2>@L(d.NameEn, d.NameAr)</h2><a class="b" href="/admin/items/new?collection=@d.Key@(Model.Parent is { } p ? $"&parent={p}" : "")"><partial name="_Icon" model="@("plus")" />@L("Add " + d.OneEn, "إضافة " + d.OneAr)</a></div>
+  @if (!Model.Items.Any()) {<p class="empty">@L("Nothing here yet.", "لا يوجد شيء هنا بعد.")</p>}
+  <ul class="items" data-list="@d.Key">
+  @foreach (var i in Model.Items) {
+    var title = i.Title.For(Ar);
+    <li data-id="@i.Id" draggable="true">
+      <span class="grip"><partial name="_Icon" model="@("drag")" /></span>
+      @if (d.Image && i.Image != "") {<img src="@i.Image" alt="" loading="lazy">}
+      @if (d.Color) {<i class="sw" style="background:@i.Color"></i>}
+      <a href="/admin/items/@i.Id"><b>@title</b>@if (!i.Text.IsEmpty) {<small>@i.Text.For(Ar)</small>}</a>
+      <button class="icon" type="button" data-move="-1" aria-label="@L("Move up:", "تحريك لأعلى:") @title"><partial name="_Icon" model="@("up")" /></button>
+      <button class="icon" type="button" data-move="1" aria-label="@L("Move down:", "تحريك لأسفل:") @title"><partial name="_Icon" model="@("down")" /></button>
+      <label class="switch" title="@L("Show on the site", "إظهار في الموقع")"><input type="checkbox" role="switch" data-visible checked="@i.Visible" aria-label="@L("Show on the site:", "إظهار في الموقع:") @title"><i></i></label>
+    </li>
+  }
+  </ul>
+</section>

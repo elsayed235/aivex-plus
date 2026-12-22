@@ -1,0 +1,21 @@
+[Unit]
+Description=Aivex Plus Trading website
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/aivex/app
+ExecStart=/usr/bin/dotnet /opt/aivex/app/AivexPlus.Web.dll
+Restart=always
+RestartSec=5
+# Creates /var/lib/aivex, owned by www-data. Database, uploaded images and keys live there.
+StateDirectory=aivex
+StateDirectoryMode=0750
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+Environment=Storage__Path=/var/lib/aivex
+EnvironmentFile=-/etc/aivex.env
+
+[Install]
+WantedBy=multi-user.target

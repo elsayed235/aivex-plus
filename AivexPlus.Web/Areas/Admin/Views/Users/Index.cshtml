@@ -1,0 +1,15 @@
+@model List<Microsoft.AspNetCore.Identity.IdentityUser>
+@{ ViewData["Title"] = L("Admins and password", "المسؤولون وكلمة المرور"); var me = User.Identity!.Name; var rule = L("At least 10 characters, with a letter and a number.", "10 أحرف على الأقل، وفيها حرف ورقم."); }
+<div class="two">
+<section class="card"><h2>@L("Admins", "المسؤولون")</h2><ul class="people">
+@foreach (var u in Model) {<li><span dir="ltr">@u.Email</span>@if (u.UserName == me) {<small>@L("You", "أنت")</small>} else {<form method="post" asp-antiforgery="true" action="/admin/users/delete/@u.Id" data-confirm="@L("Remove this admin?", "حذف هذا المسؤول؟") @u.Email"><button class="b danger">@L("Remove", "حذف")</button></form>}</li>}
+</ul>
+<form method="post" asp-antiforgery="true" action="/admin/users/add"><h3>@L("Add an admin", "إضافة مسؤول")</h3>
+<label class="field"><span>@L("Email", "البريد الإلكتروني")</span><input type="email" name="email" dir="ltr" required autocomplete="off"></label>
+<label class="field"><span>@L("Password", "كلمة المرور")</span><input type="password" name="password" dir="ltr" required minlength="10" autocomplete="new-password"><small>@rule</small></label>
+<button class="b">@L("Add admin", "إضافة")</button></form></section>
+<form class="card" method="post" asp-antiforgery="true" action="/admin/users/password"><h2>@L("Change your password", "تغيير كلمة المرور")</h2>
+<label class="field"><span>@L("Current password", "كلمة المرور الحالية")</span><input type="password" name="current" dir="ltr" required autocomplete="current-password"></label>
+<label class="field"><span>@L("New password", "كلمة المرور الجديدة")</span><input type="password" name="next" dir="ltr" required minlength="10" autocomplete="new-password"><small>@rule</small></label>
+<button class="b">@L("Change password", "تغيير")</button></form>
+</div>

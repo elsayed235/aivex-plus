@@ -1,0 +1,9 @@
+@{
+    var c = (SiteContent)ViewData["Content"]!;
+    var logo = c.S("brand.logo");
+    var showName = logo == "" || !c.On("brand.logoOnly");
+}
+<a class="logo" href="#top" aria-label="@c.S("brand.name")">
+@if (logo != "") { <img src="@logo" alt=""> }
+else { <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="5" fill="@ViewData["Fill"]"/><path d="M6 27 14 7h5l3.4 8.5h-5L16.4 13 11 27z" fill="#fff"/><path d="M21 17h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#ff6a50"/></svg> }
+@if (showName) { <span data-s="brand.name">@c.S("brand.name")</span> }</a>

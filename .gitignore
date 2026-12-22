@@ -1,0 +1,13 @@
+bin/
+obj/
+App_Data/
+appsettings.Development.json
+.DS_Store
+.vs/
+*.user
+.claude/
+publish/
+*.db
+*.db-*
+*.tar.gz
+*.env

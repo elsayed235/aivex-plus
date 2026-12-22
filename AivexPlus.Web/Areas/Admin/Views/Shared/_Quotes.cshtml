@@ -1,0 +1,9 @@
+@model List<QuoteRequest>
+@if (Model.Count == 0) {<p class="empty">@L("No requests yet. Requests sent from the site appear here.", "لا توجد طلبات بعد. الطلبات المرسلة من الموقع تظهر هنا.")</p>}
+else {
+<div class="scroll"><table><thead><tr><th>@L("Name", "الاسم")</th><th>@L("Goods", "البضاعة")</th><th>@L("Route", "المسار")</th><th>@L("Received", "وصل في")</th><th>@L("Status", "الحالة")</th></tr></thead><tbody>
+@foreach (var q in Model) {
+<tr><td><a href="/admin/requests/@q.Id"><bdi>@q.Name</bdi></a></td><td><bdi>@q.Goods</bdi></td><td>@if (q.From != "" || q.To != "") {<bdi>@(q.From == "" ? "?" : q.From)</bdi><span> @L("→", "←") </span><bdi>@(q.To == "" ? "?" : q.To)</bdi>}</td><td><time datetime="@q.CreatedAt.ToString("s")Z">@q.CreatedAt.ToString("yyyy-MM-dd HH:mm")</time></td><td><partial name="_Status" model="q.Status" /></td></tr>
+}
+</tbody></table></div>
+}

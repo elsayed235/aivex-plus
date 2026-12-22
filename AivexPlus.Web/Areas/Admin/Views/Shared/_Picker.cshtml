@@ -1,0 +1,6 @@
+@model (string Name, string Value, string Label)
+<div class="pic" data-pic>
+  <input type="hidden" name="@Model.Name" value="@Model.Value" @(Model.Name.StartsWith("s:") ? $"data-img={Model.Name[2..]}" : "")>
+  <div class="thumb"><img src="@(Model.Value == "" ? null : Model.Value)" alt="" hidden="@(Model.Value == "")"><span hidden="@(Model.Value != "")">@L("No image", "لا توجد صورة")</span></div>
+  <div class="row"><button class="b ghost" type="button" data-pick aria-label="@L("Change", "تغيير") @Model.Label">@L("Change image", "تغيير الصورة")</button><button class="b ghost" type="button" data-clear hidden="@(Model.Value == "")">@L("Remove", "إزالة")</button></div>
+</div>

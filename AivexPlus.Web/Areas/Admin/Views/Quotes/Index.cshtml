@@ -1,0 +1,16 @@
+@model QuoteList
+@{ ViewData["Title"] = L("Quote requests", "طلبات الأسعار");
+   string Url2(QuoteStatus? s, int page = 1) => "/admin/requests" + QueryString.Create(new Dictionary<string, string?> { ["status"] = s?.ToString(), ["q"] = Model.Search == "" ? null : Model.Search, ["page"] = page > 1 ? page.ToString() : null }.Where(p => p.Value is not null)); }
+<div class="row wrap">
+  <div class="tabs">
+    <a href="@Url2(null)" aria-current="@(Model.Status is null ? "true" : null)">@L("All", "الكل")</a>
+    @foreach (var s in Enum.GetValues<QuoteStatus>()) {<a href="@Url2(s)" aria-current="@(Model.Status == s ? "true" : null)">@(s switch { QuoteStatus.New => L("New", "جديد"), QuoteStatus.InProgress => L("In progress", "قيد المتابعة"), _ => L("Done", "منتهي") })</a>}
+  </div>
+  <form class="row" method="get">@if (Model.Status is { } st) {<input type="hidden" name="status" value="@st">}<input type="search" name="q" value="@Model.Search" aria-label="@L("Search", "بحث")" placeholder="@L("Name, email or goods", "الاسم أو الإيميل أو البضاعة")"><button class="b ghost">@L("Search", "بحث")</button></form>
+</div>
+<section class="card">
+@if (Model.Total == 0 && (Model.Search != "" || Model.Status is not null)) {<p class="empty">@L("Nothing matches this filter.", "لا توجد نتائج لهذا البحث.")</p>} else {<partial name="_Quotes" model="Model.Items" />}
+</section>
+@if (Model.Pages > 1) {
+<div class="row"><span>@L($"Page {Model.Page} of {Model.Pages}", $"صفحة {Model.Page} من {Model.Pages}")</span><div class="row">@if (Model.Page > 1) {<a class="b ghost" href="@Url2(Model.Status, Model.Page - 1)">@L("Previous", "السابق")</a>}@if (Model.Page < Model.Pages) {<a class="b ghost" href="@Url2(Model.Status, Model.Page + 1)">@L("Next", "التالي")</a>}</div></div>
+}

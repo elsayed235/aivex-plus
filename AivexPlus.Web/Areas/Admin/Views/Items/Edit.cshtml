@@ -1,0 +1,38 @@
+@model ContentItem
+@{
+    var d = Catalog.Collection(Model.Collection)!;
+    ViewData["Title"] = Model.Id == 0 ? L("Add " + d.OneEn, "إضافة " + d.OneAr) : Model.Title.For(Ar);
+    ViewData["Nav"] = "/admin/content/" + d.Section;
+    var back = Model.ParentId is { } p ? $"/admin/items/{p}" : $"/admin/content/{d.Section}#list-{d.Key}";
+    void Pair(string label, string field, string en, string ar, bool area, string hint = "")
+    {
+        <fieldset class="pair"><legend>@label</legend>
+        @foreach (var (lang, dir, value, langName) in new[] { ("En", "ltr", en, L("English", "إنجليزي")), ("Ar", "rtl", ar, L("Arabic", "عربي")) }) {
+        <label><small>@langName</small>@if (area) {<textarea name="@field@lang" dir="@dir" lang="@lang.ToLower()" rows="4">@value</textarea>} else {<input name="@field@lang" dir="@dir" lang="@lang.ToLower()" value="@value">}</label>
+        }
+        @if (hint != "") {<small class="wide">@hint</small>}
+        </fieldset>
+    }
+    string? Err(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0 ? (e.Errors[0].ErrorMessage is var m && key is "Lat" or "Lon" && !m.Contains("90") ? L("Enter a number.", "اكتب رقمًا.") : e.Errors[0].ErrorMessage) : null;
+    string Num(double n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="stack narrow">
+<form method="post" asp-antiforgery="true" action="/admin/items/save" class="card" data-dirty novalidate>
+  <input type="hidden" name="Id" value="@Model.Id"><input type="hidden" name="Collection" value="@Model.Collection"><input type="hidden" name="ParentId" value="@Model.ParentId">
+  @{ Pair(L(d.TitleEn, d.TitleAr), "Title", Model.TitleEn, Model.TitleAr, false); }
+  @if (Err("TitleEn") is { } e1) {<p class="error" role="alert">@e1</p>}
+  @if (d.TextEn is not null) { Pair(L(d.TextEn, d.TextAr!), "Text", Model.TextEn, Model.TextAr, d.Key is not ("facts" or "goods")); }
+  @if (d.Bullets) { Pair(L("What it includes", "ما تشمله"), "Bullets", Model.BulletsEn, Model.BulletsAr, true, L("One point per line, in the same order in both languages.", "نقطة في كل سطر، وبنفس الترتيب في اللغتين.")); }
+  @if (d.Image) {<div class="field"><span>@L("Photo", "الصورة")</span><partial name="_Picker" model='("Image", Model.Image, L("photo", "الصورة"))' />@if (Err("Image") is { } e2) {<p class="error">@e2</p>}</div>}
+  @if (d.Color) {<div class="field"><label for="color">@L("Container colour", "لون الحاوية")</label><div class="color"><input type="color" value="@Model.Color" aria-label="@L("Container colour", "لون الحاوية")"><input id="color" name="Color" value="@Model.Color" dir="ltr" maxlength="7"></div>@if (Err("Color") is { } e3) {<p class="error">@e3</p>}</div>}
+  @if (d.Coordinates) {
+  <div class="cols"><div class="field"><label for="lat">@L("Latitude", "خط العرض")</label><input id="lat" name="Lat" value="@Num(Model.Lat)" dir="ltr" inputmode="text"></div><div class="field"><label for="lon">@L("Longitude", "خط الطول")</label><input id="lon" name="Lon" value="@Num(Model.Lon)" dir="ltr" inputmode="text"></div></div>
+  <small>@(d.Key == "regions" ? L("The point the globe turns to for this region.", "النقطة التي تدور إليها الكرة لهذه المنطقة.") : L("In Google Maps, right-click the port to copy both numbers. South and west are negative.", "في خرائط جوجل، اضغط كليك يمين على الميناء لنسخ الرقمين. الجنوب والغرب بالسالب."))</small>
+  @if ((Err("Lat") ?? Err("Lon")) is { } e4) {<p class="error" role="alert">@e4</p>}
+  }
+  <label class="switch line"><input type="checkbox" role="switch" name="Visible" value="true" checked="@Model.Visible"><i></i><span>@L("Show on the site", "إظهار في الموقع")</span><input type="hidden" name="Visible" value="false"></label>
+  <div class="save"><button class="b">@L("Save", "حفظ")</button><a class="b ghost" href="@back">@L("Cancel", "إلغاء")</a><span id="dirty" role="status"></span></div>
+</form>
+@if (d.Key == "regions" && Model.Id != 0 && ViewData["Ports"] is List<ContentItem> ports) {<partial name="_List" model='(Catalog.Collection("ports")!, ports.AsEnumerable(), (int?)Model.Id)' />}
+@if (Model.Id != 0) {<form method="post" asp-antiforgery="true" action="/admin/items/@Model.Id/delete" data-confirm="@(d.Key == "regions" ? L("Delete this region and its ports for good?", "حذف هذه المنطقة وموانئها نهائيًا؟") : L("Delete this for good?", "حذف نهائيًا؟"))"><button class="b danger">@L("Delete " + d.OneEn, "حذف " + d.OneAr)</button></form>}
+</div>

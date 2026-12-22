@@ -1,0 +1,25 @@
+@model QuoteRequest
+@{ ViewData["Title"] = L("Request", "طلب") + " " + Model.Id;
+   var subject = Uri.EscapeDataString(Model.Language == "ar" ? $"بخصوص طلب عرض السعر: {Model.Goods}" : $"Your quote request: {Model.Goods}"); }
+<div class="two">
+<section class="card">
+  <div class="row"><h2><bdi>@Model.Goods</bdi></h2><partial name="_Status" model="Model.Status" /></div>
+  <dl class="facts">
+    <div><dt>@L("Service", "الخدمة")</dt><dd>@Model.Service</dd></div>
+    <div><dt>@L("From", "من")</dt><dd><bdi>@Model.From</bdi></dd></div>
+    <div><dt>@L("To", "إلى")</dt><dd><bdi>@Model.To</bdi></dd></div>
+    <div><dt>@L("Name", "الاسم")</dt><dd><bdi>@Model.Name</bdi></dd></div>
+    <div><dt>@L("Email", "البريد")</dt><dd><a href="mailto:@Model.Email?subject=@subject" dir="ltr">@Model.Email</a></dd></div>
+    <div><dt>@L("Received", "وصل في")</dt><dd><time datetime="@Model.CreatedAt.ToString("s")Z">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</time></dd></div>
+    <div><dt>@L("Site language", "لغة الموقع")</dt><dd>@(Model.Language == "ar" ? L("Arabic", "العربية") : L("English", "الإنجليزية"))</dd></div>
+    <div><dt>@L("Details", "التفاصيل")</dt><dd class="pre" dir="auto">@Model.Details</dd></div>
+  </dl>
+  <a class="b" href="mailto:@Model.Email?subject=@subject">@L("Reply by email", "رد بالإيميل")</a>
+</section>
+<div class="stack">
+<form class="card" method="post" asp-antiforgery="true" action="/admin/requests/@Model.Id"><h2>@L("Follow up", "المتابعة")</h2>
+  <label class="field"><span>@L("Status", "الحالة")</span><select name="status"><option value="New" selected="@(Model.Status == QuoteStatus.New)">@L("New", "جديد")</option><option value="InProgress" selected="@(Model.Status == QuoteStatus.InProgress)">@L("In progress", "قيد المتابعة")</option><option value="Done" selected="@(Model.Status == QuoteStatus.Done)">@L("Done", "منتهي")</option></select></label>
+  <label class="field"><span>@L("Private note", "ملاحظة داخلية")</span><textarea name="note" rows="4" dir="auto" maxlength="4000">@Model.AdminNote</textarea></label>
+  <button class="b">@L("Save", "حفظ")</button></form>
+<form method="post" asp-antiforgery="true" action="/admin/requests/@Model.Id/delete" data-confirm="@L("Delete this request for good?", "حذف هذا الطلب نهائيًا؟")"><button class="b danger">@L("Delete request", "حذف الطلب")</button></form>
+</div></div>
